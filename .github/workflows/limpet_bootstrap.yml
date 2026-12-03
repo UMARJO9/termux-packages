@@ -1,0 +1,60 @@
+name: Limpet bootstrap
+
+# Builds the bootstrap archive for the Limpet app (package name and prefix from
+# scripts/properties.sh) from source. The package builder image is built here as well, because
+# the published Termux image is set up for the com.termux prefix.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+    paths:
+      - 'scripts/properties.sh'
+      - 'scripts/build-bootstraps.sh'
+      - '.github/workflows/limpet_bootstrap.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      ARCH: aarch64
+      TERMUX_BUILDER_IMAGE_NAME: limpet/package-builder
+    steps:
+      - name: Git clone
+        uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: ./scripts/free-space.sh
+
+      - name: Build the package builder image
+        run: |
+          mkdir -p logs
+          docker build --tag "$TERMUX_BUILDER_IMAGE_NAME" scripts/ 2>&1 | tee logs/docker-image.log
+
+      - name: Build bootstrap
+        run: |
+          ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures "$ARCH" 2>&1 \
+            | tee "logs/bootstrap-$ARCH.log"
+
+      - name: Upload bootstrap archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: limpet-bootstrap-${{ env.ARCH }}-${{ github.sha }}
+          path: bootstrap-*.zip
+          if-no-files-found: error
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: limpet-bootstrap-logs-${{ github.sha }}
+          path: logs/
