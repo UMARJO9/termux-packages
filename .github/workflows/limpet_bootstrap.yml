@@ -25,6 +25,10 @@ jobs:
   bootstrap:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    defaults:
+      run:
+        # -eo pipefail: a failing build must fail the step even when piped through tee.
+        shell: bash
     env:
       ARCH: aarch64
       TERMUX_BUILDER_IMAGE_NAME: limpet/package-builder
@@ -32,11 +36,11 @@ jobs:
       - name: Git clone
         uses: actions/checkout@v7
 
-      - name: Free disk space
-        run: ./scripts/free-space.sh
-
+      # No free-space.sh: the runner has enough disk for the bootstrap packages, and that script
+      # deletes the containerd content store, which breaks building the image afterwards.
       - name: Build the package builder image
         run: |
+          df -h /
           mkdir -p logs
           docker build --tag "$TERMUX_BUILDER_IMAGE_NAME" scripts/ 2>&1 | tee logs/docker-image.log
 
