@@ -46,6 +46,8 @@ jobs:
 
       - name: Build bootstrap
         run: |
+          # The builder user in the container writes the archive into the repository root.
+          chmod a+w .
           ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures "$ARCH" 2>&1 \
             | tee "logs/bootstrap-$ARCH.log"
 
